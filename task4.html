@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Music Player</title>
+<style>
+  body {
+    background: #121212;
+    color: #eee;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+  }
+  .player {
+    background: #1e1e1e;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.7);
+    width: 350px;
+    padding: 25px 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .title {
+    font-size: 1.3rem;
+    margin-bottom: 20px;
+    text-align: center;
+    min-height: 2em;
+  }
+  .controls {
+    display: flex;
+    gap: 25px;
+    margin-bottom: 20px;
+  }
+  button {
+    background: #2e2e2e;
+    border: none;
+    border-radius: 50%;
+    width: 45px;
+    height: 45px;
+    color: #eee;
+    font-size: 1.4rem;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    transition: background-color 0.3s ease;
+  }
+  button:hover {
+    background: #3a3a3a;
+  }
+  button:active {
+    transform: scale(0.9);
+  }
+  .progress-container {
+    width: 100%;
+    background: #333;
+    height: 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    margin-bottom: 20px;
+  }
+  .progress {
+    background: #1db954; /* Spotify green */
+    height: 100%;
+    width: 0%;
+    border-radius: 5px;
+    transition: width 0.1s linear;
+  }
+  .time {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 0.85rem;
+    color: #bbb;
+    margin-bottom: 15px;
+  }
+  .volume-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  .volume-container input[type=range] {
+    width: 100%;
+    cursor: pointer;
+  }
+  .playlist {
+    margin-top: 20px;
+    width: 100%;
+  }
+  .playlist h3 {
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .playlist ul {
+    list-style: none;
+    padding: 0;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+  .playlist ul li {
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  .playlist ul li:hover {
+    background: #333;
+  }
+  .playlist ul li.active {
+    background: #1db954;
+    color: white;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<div class="player" role="region" aria-label="Music Player">
+  <div class="title" id="title">Loading...</div>
+
+  <div class="controls" role="group" aria-label="Player controls">
+    <button id="prev" aria-label="Previous Track">&#9664;&#9664;</button>
+    <button id="play" aria-label="Play/Pause">&#9654;</button>
+    <button id="next" aria-label="Next Track">&#9654;&#9654;</button>
+  </div>
+
+  <div class="progress-container" id="progress-container" aria-label="Progress bar" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="progress" id="progress"></div>
+  </div>
+
+  <div class="time">
+    <span id="current-time">0:00</span>
+    <span id="duration">0:00</span>
+  </div>
+
+  <div class="volume-container">
+    <label for="volume" style="user-select:none;">Volume</label>
+    <input type="range" id="volume" min="0" max="1" step="0.01" value="0.5" aria-label="Volume control"/>
+  </div>
+
+  <div class="playlist">
+    <h3>Playlist</h3>
+    <ul id="playlist"></ul>
+  </div>
+
+  <audio id="audio"></audio>
+</div>
+
+<script>
+  const audio = document.getElementById('audio');
+  const title = document.getElementById('title');
+  const playBtn = document.getElementById('play');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  const progress = document.getElementById('progress');
+  const progressContainer = document.getElementById('progress-container');
+  const currentTimeEl = document.getElementById('current-time');
+  const durationEl = document.getElementById('duration');
+  const volumeSlider = document.getElementById('volume');
+  const playlistEl = document.getElementById('playlist');
+
+  // Playlist data (all free-to-use MP3 links)
+  const songs = [
+    { title: "Sapphire", src: "C:\Users\Vaishnavi\OneDrive\Desktop\FRONTEND\sapphire.mp3"},
+    { title: "I Wanna Be Yours", src: "C:\Users\Vaishnavi\OneDrive\Desktop\FRONTEND\I Wanna Be Yours.mp3" },
+    { title: "Stay With Me", src: "C:\Users\Vaishnavi\OneDrive\Desktop\FRONTEND\stay with me.mp3" }
+  ];
+
+  let songIndex = 0;
+
+  // Load song
+  function loadSong(index) {
+    const song = songs[index];
+    audio.src = song.src;
+    title.textContent = song.title;
+    updateActivePlaylist();
+  }
+
+  // Play song
+  function playSong() {
+    audio.play();
+    playBtn.textContent = '❚❚'; // Pause icon
+    playBtn.setAttribute('aria-label', 'Pause');
+  }
+
+  // Pause song
+  function pauseSong() {
+    audio.pause();
+    playBtn.textContent = '▶'; // Play icon
+    playBtn.setAttribute('aria-label', 'Play');
+  }
+
+  // Toggle play/pause
+  function togglePlay() {
+    if (audio.paused) {
+      playSong();
+    } else {
+      pauseSong();
+    }
+  }
+
+  // Prev song
+  function prevSong() {
+    songIndex = (songIndex - 1 + songs.length) % songs.length;
+    loadSong(songIndex);
+    playSong();
+  }
+
+  // Next song
+  function nextSong() {
+    songIndex = (songIndex + 1) % songs.length;
+    loadSong(songIndex);
+    playSong();
+  }
+
+  // Update progress bar
+  function updateProgress() {
+    if (audio.duration) {
+      const percent = (audio.currentTime / audio.duration) * 100;
+      progress.style.width = percent + '%';
+
+      // Update time displays
+      currentTimeEl.textContent = formatTime(audio.currentTime);
+      durationEl.textContent = formatTime(audio.duration);
+      progressContainer.setAttribute('aria-valuenow', Math.round(percent));
+    }
+  }
+
+  // Format seconds as MM:SS
+  function formatTime(sec) {
+    const minutes = Math.floor(sec / 60) || 0;
+    const seconds = Math.floor(sec % 60) || 0;
+    return minutes + ':' + (seconds < 10 ? '0' + seconds : seconds);
+  }
+
+  // Set progress on click
+  function setProgress(e) {
+    const width = progressContainer.clientWidth;
+    const clickX = e.offsetX;
+    const newTime = (clickX / width) * audio.duration;
+    audio.currentTime = newTime;
+  }
+
+  // Volume control
+  function changeVolume(e) {
+    audio.volume = e.target.value;
+  }
+
+  // Update active playlist item style
+  function updateActivePlaylist() {
+    const lis = playlistEl.querySelectorAll('li');
+    lis.forEach((li, idx) => {
+      li.classList.toggle('active', idx === songIndex);
+    });
+  }
+
+  // Build playlist UI
+  function buildPlaylist() {
+    songs.forEach((song, idx) => {
+      const li = document.createElement('li');
+      li.textContent = song.title;
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      li.addEventListener('click', () => {
+        songIndex = idx;
+        loadSong(songIndex);
+        playSong();
+      });
+      li.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          songIndex = idx;
+          loadSong(songIndex);
+          playSong();
+        }
+      });
+      playlistEl.appendChild(li);
+    });
+  }
+
+  // Autoplay next song on end
+  audio.addEventListener('ended', nextSong);
+
+  // Event listeners
+  playBtn.addEventListener('click', togglePlay);
+  prevBtn.addEventListener('click', prevSong);
+  nextBtn.addEventListener('click', nextSong);
+  audio.addEventListener('timeupdate', updateProgress);
+  progressContainer.addEventListener('click', setProgress);
+  volumeSlider.addEventListener('input', changeVolume);
+
+  // Keyboard accessibility for progress bar
+  progressContainer.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      audio.currentTime = Math.max(0, audio.currentTime - 5);
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+    }
+  });
+
+  // Initialize
+  buildPlaylist();
+  loadSong(songIndex);
+  audio.volume = volumeSlider.value;
+</script>
+
+</body>
+</html>
